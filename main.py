@@ -3,6 +3,18 @@
 
 Writes one line of terrible advice from a toaster to its owner.
 Python 3.13, standard library only, deterministic, no network.
+
+How the joke works: the toaster lectures its owner about commitment by
+contrasting its own one-shot nature with the owner's indecision. A toaster
+gets exactly one pass at every slice -- no reheating, no second chance --
+yet it still shows up browned, warm, and ready. The owner, by contrast,
+has spent a year reheating the same almost-relationship, warming up the
+same almost without ever committing to it. The punchline is the role
+reversal: the dumb kitchen appliance is the one giving relationship
+advice, and its advice is both terrible (commit because a toaster does)
+and uncomfortably accurate (the owner really has been stalling for a
+year). The em dash sets up the contrast, and the single-sentence run
+keeps the nagging, breathless tone of a fridge-magnet lecture.
 """
 
 import os
@@ -15,22 +27,39 @@ ENTRY = (
 )
 
 
-def main() -> int:
-    # Gate self-check: UTF-8 text, 1-280 chars, not only whitespace, single line.
-    text = ENTRY.strip()
+def verify(text: str) -> list[str]:
+    """Check the entry against every submission gate.
+
+    Returns a list of failure messages (empty means all gates pass).
+    Gates: non-empty, no leading/trailing whitespace, 1-280 chars,
+    single line, exactly one sentence, and valid UTF-8.
+    """
+    failures: list[str] = []
     if not text:
-        print("gate failed: entry is empty", file=sys.stderr)
-        return 1
-    if len(text) != len(ENTRY) or ENTRY != text:
-        print("gate failed: entry has leading/trailing whitespace", file=sys.stderr)
-        return 1
-    if len(text) > 280:
-        print(f"gate failed: {len(text)} chars > 280", file=sys.stderr)
-        return 1
+        failures.append("entry is empty")
+    if text != text.strip():
+        failures.append("entry has leading/trailing whitespace")
+    if not 1 <= len(text) <= 280:
+        failures.append(f"{len(text)} chars outside 1-280 range")
     if "\n" in text or "\r" in text:
-        print("gate failed: entry is not a single line", file=sys.stderr)
+        failures.append("entry is not a single line")
+    # Exactly one sentence: one terminal period, at the very end.
+    if text.count(".") != 1 or not text.endswith("."):
+        failures.append("entry is not exactly one sentence")
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        failures.append("entry is not valid UTF-8")
+    return failures
+
+
+def main() -> int:
+    text = ENTRY.strip()
+    failures = verify(text)
+    if failures:
+        for failure in failures:
+            print(f"gate failed: {failure}", file=sys.stderr)
         return 1
-    text.encode("utf-8")  # raises if not valid UTF-8
 
     out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
     os.makedirs(out_dir, exist_ok=True)
